@@ -52,8 +52,9 @@ class TokenBucket:
 
 
 class AimdLimiter:
-    """Concurrency limit. Shrinks at once when capacity drops, grows back additively,
-    and is cut by a factor when a backend fails (additive increase, multiplicative decrease)."""
+    """Concurrency limit, one per backend. Each backend's limit shrinks at once when its weight drops,
+    grows back additively, and is cut by a factor when *that* backend fails (additive increase,
+    multiplicative decrease). A sick backend only shrinks its own limit, so healthy ones keep serving."""
 
     def __init__(self, per_backend: float, increase_per_s: float, decrease_factor: float, minimum: float = 1.0) -> None:
         self.per_backend = per_backend
@@ -61,36 +62,44 @@ class AimdLimiter:
         self.decrease_factor = decrease_factor
         self.minimum = minimum
         self.maximum = per_backend * len(BACKENDS)
-        self.limit = self.maximum
-        self.inflight = 0
+        self.limits = {name: per_backend for name in BACKENDS}
+        self.inflights = {name: 0 for name in BACKENDS}
         self.updated: float | None = None
 
-    def ceiling(self, backends: dict) -> float:
-        capacity = sum(item["weight"] / 100 for item in backends.values() if item["enabled"])
-        return max(self.minimum, self.per_backend * capacity)
+    @property
+    def limit(self) -> float:
+        return sum(self.limits.values())
+
+    @property
+    def inflight(self) -> int:
+        return sum(self.inflights.values())
+
+    def ceiling(self, name: str, backends: dict) -> float:
+        item = backends[name]
+        share = item["weight"] / 100 if item["enabled"] else 0
+        return max(self.minimum, self.per_backend * share) if share > 0 else 0.0
 
     def refresh(self, backends: dict, now: float | None = None) -> float:
         now = time.monotonic() if now is None else now
         elapsed = 0.0 if self.updated is None else max(0.0, now - self.updated)
         self.updated = now
-        ceiling = self.ceiling(backends)
-        if self.limit > ceiling:
-            self.limit = ceiling
-        else:
-            self.limit = min(ceiling, self.limit + self.increase_per_s * elapsed)
+        for name in self.limits:
+            ceiling = self.ceiling(name, backends)
+            current = self.limits[name]
+            self.limits[name] = ceiling if current > ceiling else min(ceiling, current + self.increase_per_s * elapsed)
         return self.limit
 
-    def try_acquire(self, backends: dict, now: float | None = None) -> bool:
+    def try_acquire(self, name: str, backends: dict, now: float | None = None) -> bool:
         self.refresh(backends, now)
-        if self.inflight >= int(self.limit):
+        if self.inflights[name] >= int(self.limits[name]):
             return False
-        self.inflight += 1
+        self.inflights[name] += 1
         return True
 
-    def release(self, failed: bool = False) -> None:
-        self.inflight = max(0, self.inflight - 1)
+    def release(self, name: str, failed: bool = False) -> None:
+        self.inflights[name] = max(0, self.inflights[name] - 1)
         if failed:
-            self.limit = max(self.minimum, self.limit * self.decrease_factor)
+            self.limits[name] = max(self.minimum, self.limits[name] * self.decrease_factor)
 
 class WeightUpdate(BaseModel):
     weight: int
@@ -179,22 +188,34 @@ async def choose_route() -> dict[str, str]:
     return {"selected_backend": name, "url": BACKENDS[name]}
 
 
-async def _forward(request: Request) -> Response:
-    tried: set[str] = set()
-    while len(tried) < len(BACKENDS):
-        name = await state.choose()
-        if name is None or name in tried:
-            break
-        tried.add(name)
-        url = f"{BACKENDS[name]}/work"
+async def _forward(request: Request, critical: bool) -> Response:
+    first = await state.choose()
+    if first is None:
+        raise HTTPException(status_code=503, detail="no reachable enabled backend")
+    # Fail over to every other usable backend once. (Asking choose() again is not enough: the weighted
+    # pool hands out one backend many times in a row, so it would return the dead one again.)
+    names = [first] + [n for n, item in state.backends.items() if n != first and item["enabled"] and item["weight"] > 0]
+    full = errored = False
+    for name in names:
+        if not critical and not limiter.try_acquire(name, state.backends):
+            full = True  # this backend is at its own limit: try the next one instead of refusing
+            continue
+        failed = True
         try:
             async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
-                backend_response = await client.get(url, params=list(request.query_params.multi_items()))
+                backend_response = await client.get(f"{BACKENDS[name]}/work", params=list(request.query_params.multi_items()))
+            failed = backend_response.status_code >= 500
             content_type = backend_response.headers.get("content-type", "application/octet-stream")
             return Response(content=backend_response.content, status_code=backend_response.status_code, headers={"content-type": content_type})
         except httpx.RequestError:
             # A transport error may fail over, but only Controller commands alter enabled/weight.
+            errored = True
             continue
+        finally:
+            if not critical:
+                limiter.release(name, failed)
+    if full and not errored:
+        raise HTTPException(status_code=429, detail="concurrency limit reached", headers={"Retry-After": "1"})
     raise HTTPException(status_code=503, detail="no reachable enabled backend")
 
 
@@ -203,22 +224,10 @@ async def forward_work(request: Request, priority: str = "normal") -> Response:
     critical = priority == "critical"
     if state.mode == "emergency" and not critical:
         raise HTTPException(status_code=503, detail="emergency mode accepts critical requests only")
-    if not critical:
-        if not bucket.allow(priority):
-            raise HTTPException(status_code=429, detail="rate limit exceeded", headers={"Retry-After": "1"})
-        if not limiter.try_acquire(state.backends):
-            raise HTTPException(status_code=429, detail="concurrency limit reached", headers={"Retry-After": "1"})
-    failed = False
-    try:
-        response = await _forward(request)
-        failed = response.status_code >= 500
-        return response
-    except HTTPException:
-        failed = True
-        raise
-    finally:
-        if not critical:
-            limiter.release(failed)
+    if not critical and not bucket.allow(priority):
+        raise HTTPException(status_code=429, detail="rate limit exceeded", headers={"Retry-After": "1"})
+    return await _forward(request, critical)
+
 
 @app.get("/admin/backends")
 async def backend_status() -> dict:

@@ -2,15 +2,16 @@
 
 ## Abstract
 
-ResiliGuard is a small web platform that detects failing servers and repairs itself without a human. Three app servers sit behind a rate-limiting Gateway. A Controller checks every server each second, restarts failed ones and gradually re-admits them. An AI detector warns about servers that are alive but sick. We ran the same traffic and failures under three protection levels on real Docker containers, then ran a 10,000-run simulation to check how much of the result was luck.
+ResiliGuard is a small web platform that detects failing servers and repairs itself without a human. Three app servers sit behind a rate-limiting Gateway. A Controller checks every server each second, restarts failed ones and gradually re-admits them. An AI detector warns about servers that are alive but sick. We ran the same traffic and failures under three protection levels on real Docker containers, then ran a 10,000-run simulation to check how much of the result was luck. The first run exposed two Gateway bugs; we fixed them and ran the experiment again (2026-11-29). Numbers below are from the re-run unless marked "first run".
 
 Key results:
 
-- **Crash recovery in 15 seconds.** With rules, a crashed server was detected in about 1 s and back to full traffic in 15.0 s. Without protection it never recovered on its own.
-- **0% errors during a crash.** Users saw 0.0% errors with protection, versus 6.6% without it, and 100% of critical requests succeeded.
-- **Failed requests cut by about 80%.** Across three failure types, failed requests fell from 3.3% to 0.7% with rules and 0.6% with rules and AI.
-- **Sick servers caught only by the AI.** The AI noticed a server returning 30% errors in 20 s and a slow server in 10 s, with 0 false alarms. The health check never noticed either.
-- **The AI does not slow recovery.** Rules + AI recovered in 16.2 s, but an A/A test shows a 1.2 s gap happens by chance in about one of three identical pairs of runs.
+- **Crash recovery in 14 seconds.** With rules, a crashed server was detected in about 1 s and back to full traffic in 14.3 s. Without the Controller it never recovered on its own.
+- **0% errors during a crash.** The Gateway's failover sends requests around a dead server, so users saw 0.0% errors and 100% of critical requests succeeded in every mode (6.6% errors without protection in the first run, before the failover fix).
+- **Failed requests cut by about two thirds.** Across three failure types, failed requests fell from 1.2% with no protection to 0.6% with rules and 0.4% with rules and AI (first run: 3.3%, 0.7%, 0.6%).
+- **Sick servers caught only by the AI.** The AI noticed a server returning 30% errors in 21 s and a slow server in 16 s (20 s and 10 s in the first run), with 0 false alarms. The health check never noticed either.
+- **Found, fixed, measured.** The experiment exposed two Gateway bugs. After the fixes, requests wrongly turned away while one server was sick fell from 9.2% to 3.3%, and crash errors without protection from 6.6% to 0.0%.
+- **The AI does not slow recovery.** In the first run rules + AI recovered in 16.2 s versus 15.0 s, but an A/A test shows a 1.2 s gap happens by chance in about one of three identical pairs of runs. The re-run agreed: 14.2 s versus 14.3 s.
 
 ![Project website: the headline result](images/site-hero.png)
 *The project website ([andrewoh077.github.io/Software-project](https://andrewoh077.github.io/Software-project/)) shows these results and replays real recorded failures.*
@@ -89,56 +90,56 @@ The main settings used in every protected run were: health check every 1 s, 3 fa
 
 ## 4. Results
 
-Across the three failure situations combined, errors seen by users fell from 3.3% with no protection to 0.7% with rules and 0.6% with rules and AI. All 13 scenario tests pass on real Docker.
+Across the three failure situations combined, errors seen by users fell from 1.2% with no protection to 0.6% with rules and 0.4% with rules and AI. All 13 scenario tests pass on real Docker. These are the re-run numbers after the two Gateway fixes in Section 6; the charts in this section are from the first run.
 
 Main results in one line each:
 
-- **Crash:** with protection, app2 was back to full traffic in **15.0 s** (rules) and **16.2 s** (rules + AI). Users saw **0.0%** errors and **100%** of critical requests succeeded. Without protection, **6.6%** of requests failed and app2 stayed down until a person restarted it.
-- **Quiet 30% errors:** failed requests dropped from **3.5%** (no protection) to **2.2%** (rules) and **1.8%** (rules + AI). Only the AI noticed the problem, after **20 s**.
-- **Traffic spike:** the slowest 1% of requests took **2.2 s** without protection, **1.4 s** with rules and **0.9 s** with rules + AI. The system handled **10,095** requests with rules versus **6,602** without, a 53% increase, by rejecting about half the excess with a fast 429.
-- **Slow server:** the slowest 1% stayed at **1.1 s** in all three modes. The AI noticed in **10 s**, but halving the server's traffic was not enough to help.
+- **Crash:** with protection, app2 was back to full traffic in **14.3 s** (rules) and **14.2 s** (rules + AI). Users saw **0.0%** errors and **100%** of critical requests succeeded. Without protection, failover also kept errors at **0.0%** (6.6% in the first run), but app2 stayed down and the platform ran on two servers until a person restarted it.
+- **Quiet 30% errors:** failed requests dropped from **3.5%** (no protection) to **1.7%** (rules) and **1.1%** (rules + AI). Only the AI noticed the problem, after **21 s**.
+- **Traffic spike:** the slowest 1% of requests took **2.2 s** without protection, **0.74 s** with rules and **0.78 s** with rules + AI. The system handled **10,199** requests with rules versus **6,602** without, a 54% increase, by rejecting about half the excess with a fast 429.
+- **Slow server:** the slowest 1% stayed at **1.1 s** in all three modes. The AI noticed in **10–16 s**, but halving the server's traffic was not enough to help.
 - **Normal traffic:** all three modes behaved the same (p99 of 320 ms, 0% errors), so protection costs nothing when nothing is wrong.
 
 ![Crash timeline](images/1-crash-timeline.png)
 
-*Figure 1. Recorded crash run. Without protection, 20–24% of user requests failed until a person restarted app2. With rules + AI, failed requests stayed at 0% the whole time.*
+*Figure 1. Recorded crash run (first run, before the Gateway fixes). Without protection, 20–24% of user requests failed until a person restarted app2. With rules + AI, failed requests stayed at 0% the whole time.*
 
 | Without protection, 28 s after the crash | With rules + AI, 8 s after the crash |
 | --- | --- |
 | ![Replay, no protection](images/site-replay-no-protection.png) | ![Replay, rules + AI](images/site-replay-rules-ai.png) |
 
-*The website replay of the same two runs. Left: app2 is down and 20% of requests are not served. Right: the Controller has already restarted app2, it is warming up at 10% traffic, and 0% of requests are failing.*
+*The website replay of the same two runs (first run, before the Gateway fixes). Left: app2 is down and 20% of requests are not served. Right: the Controller has already restarted app2, it is warming up at 10% traffic, and 0% of requests are failing.*
 
 ![Errors by mode](images/2-errors-by-mode.png)
 
-*Figure 2. Requests that failed, by situation and protection level.*
+*Figure 2. Requests that failed, by situation and protection level (first run).*
 
 ![Traffic spike](images/3-spike.png)
 
-*Figure 3. During the traffic spike, protection made the slowest requests faster and let the system serve more requests in total.*
+*Figure 3 (first run). During the traffic spike, protection made the slowest requests faster and let the system serve more requests in total.*
 
 Full numbers:
 
 | Situation | Metric | A: No protection | B: Rules | C: Rules + AI |
 | --- | --- | --- | --- | --- |
-| app2 dies | Errors users saw | 6.6% | **0.0%** | **0.0%** |
-| app2 dies | Critical requests succeeded | 93.8% | **100%** | **100%** |
-| app2 dies | Time to full recovery (MTTR) | never | 15.0 s | 16.2 s |
-| app3 returns 30% errors | Errors users saw | 3.5% | 2.2% | **1.8%** |
-| app3 returns 30% errors | Rejected on purpose (429) | 0% | 9.2% | 6.9% |
-| app3 returns 30% errors | Critical requests succeeded | 95.2% | 96.1% | **97.7%** |
-| Traffic spike | p99 response time | 2,200 ms | 1,400 ms | **920 ms** |
-| Traffic spike | Requests handled | 6,602 | 10,095 | **10,217** |
-| Traffic spike | Rejected on purpose (429) | 0% | 48.1% | 49.6% |
+| app2 dies | Errors users saw | 0.0% | 0.0% | 0.0% |
+| app2 dies | Critical requests succeeded | 100% | 100% | 100% |
+| app2 dies | Time to full recovery (MTTR) | never | **14.3 s** | **14.2 s** |
+| app3 returns 30% errors | Errors users saw | 3.5% | 1.7% | **1.1%** |
+| app3 returns 30% errors | Rejected on purpose (429) | 0% | 3.3% | 2.0% |
+| app3 returns 30% errors | Critical requests succeeded | 95.2% | 96.9% | **97.8%** |
+| Traffic spike | p99 response time | 2,200 ms | **740 ms** | 780 ms |
+| Traffic spike | Requests handled | 6,602 | **10,199** | 10,194 |
+| Traffic spike | Rejected on purpose (429) | 0% | 50.4% | 50.1% |
 | app3 slows down | p99 response time | 1,100 ms | 1,100 ms | 1,100 ms |
 
-The AI was also scored on its own, using Mode B logs where it took no action. It noticed the 30% error server in 20 s and the slow server in 10 s, with zero false alarms. The Controller's health check never noticed either one. For a crashed server, the Controller saw the first failed check within 1.0 s.
+The AI was also scored on its own, using Mode B logs where it took no action. It noticed the 30% error server in 21 s and the slow server in 16 s (20 s and 10 s in the first run), with zero false alarms. The Controller's health check never noticed either one. For a crashed server, the Controller saw the first failed check within 1.0 s.
 
-Source: the team's three-mode run on 2026-11-23 (Mode B kill and errors re-recorded 2026-11-24), `docs/experiments.md` in the repository.
+Source: the team's three-mode run, re-recorded on 2026-11-29 after the Gateway fixes (first run 2026-11-23/24), `docs/experiments.md` in the repository.
 
 ## 5. Why does the AI version look slower?
 
-The AI did not make crash recovery slower. Recovery took 15.0 s with rules and 16.2 s with rules and AI, but a 1.2 s gap is normal run-to-run luck. Running the same setup twice produces a gap that large about one time in three.
+The AI did not make crash recovery slower. In the first run recovery took 15.0 s with rules and 16.2 s with rules and AI, but a 1.2 s gap is normal run-to-run luck. Running the same setup twice produces a gap that large about one time in three. The re-run on 2026-11-29 confirmed it: 14.3 s with rules and 14.2 s with rules and AI.
 
 **The AI does nothing during a crash.** A crashed server receives no traffic, so it produces no numbers for the AI to judge. In the recorded rules + AI crash run, every step was taken by the Controller:
 
@@ -189,7 +190,7 @@ Our 1.2 s gap between rules and rules + AI sits well inside the ±2.4 s range th
 1. *Comparing modes.* We ran Welch's t-test at the 5% level on 20,000 A/A pairs for each sample size. It wrongly reported a difference 4.4% of the time with 5 runs per mode and 4.8% with 10, matching the expected 5%. To reliably detect a real 1.2 s difference, each mode needs about 10 runs (smallest detectable gap: 1.5 s with 5 runs, 1.1 s with 10, 0.6 s with 30). Comparing many metrics raises the risk: with 10 metrics, the chance that at least one shows a false "win" is 40%.
 2. *The AI detector.* We ran the team's detector (`ai/anomaly.py`, z-score method) on 200 simulated hours of normal traffic, about 432,000 checks resampled from real normal metrics. It raised **0 false alarms**. On deliberately noisier traffic it wrongly flagged 6.6% of single checks. The live setting only warns after **2 bad checks in a row**, which cut that to 0.42%, a 16-fold reduction.
 
-That 2-in-a-row rule is where the AI's repeated checking really does cost time, but in detection, not crash recovery. Each check covers 5 s, so waiting for a second bad check adds about 5 s before the AI warns. This is part of why the AI took 20 s to notice the server returning 30% errors and 10 s to notice the slow server. We accept the delay because it removes most false alarms.
+That 2-in-a-row rule is where the AI's repeated checking really does cost time, but in detection, not crash recovery. Each check covers 5 s, so waiting for a second bad check adds about 5 s before the AI warns. This is part of why the AI took 20–21 s to notice the server returning 30% errors and 10–16 s to notice the slow server. We accept the delay because it removes most false alarms.
 
 The real normal data contains only 262 checks. With 0 false alarms in 262 checks, we can only say the true false alarm rate is below about 1.1% per check (95% confidence, rule of three).
 
@@ -197,20 +198,26 @@ The real normal data contains only 262 checks. With 0 false alarms in 262 checks
 
 | Limitation | Evidence | What we would change |
 | --- | --- | --- |
-| AIMD punishes healthy servers | With one server at 30% errors, 9.2% of requests were rejected, including ones bound for healthy servers. AIMD halves the global limit on every failed response. | Keep a concurrency limit per server, or count failures over a short window before reducing. |
 | A 50% weight cut is not enough for a slow server | The AI noticed in 10 s, but p99 stayed at 1,100 ms in all three modes. | Scale the cut by the warning's anomaly score, down to 0% for a very slow server. |
-| One run per situation | Running the same Mode B twice gave 14.1 s and 15.0 s MTTR. Differences of about 1 s or 1% may be chance. | Repeat each run 5 times and report the median and range. |
+| One run per situation | Four runs of Mode B's crash gave 14.1, 15.0, 15.1 and 14.3 s MTTR. Differences of about 1 s or 1% may be chance. | Repeat each run 5 times and report the median and range. |
 | Small, simulated test machine | A 2-CPU machine where app servers simulate work with `sleep`. A real service under a spike would use more CPU. | Run on a larger machine with a CPU-bound workload. |
 | Single host | Everything runs on one Docker host, so the host itself is a single point of failure. | Move to Kubernetes across several machines and compare its built-in probes with our Controller. |
 
-The first two are the most useful findings: the experiment showed exactly where each part's design falls short and by how much.
+**Fixed after the first run.** Two Gateway problems the first experiment exposed are now fixed and re-measured (2026-11-29):
+
+| Problem | Fix | Before → after |
+| --- | --- | --- |
+| AIMD punished healthy servers: one shared limit was halved on every failed response, so one sick server made the Gateway turn away traffic for healthy ones | A limit per server; a failure halves only that server's limit, a full server passes the request on, `429` only when all are full | Rejected during the quiet failure: rules 9.2% → 3.3%, rules + AI 6.9% → 2.0% |
+| Failover gave up: the weighted pool hands out one server many times in a row, so the retry picked the dead server again and returned `503` | Retry every other enabled server once | Crash with no protection: errors 6.6% → 0.0%, critical 93.8% → 100% |
+
+The experiment showed exactly where each part's design fell short and by how much, and re-running it proved the fixes.
 
 ## 7. Conclusion
 
-ResiliGuard met its goal: it recovered from every failure we injected without a human, and it kept critical requests working. With rule-based protection, a crashed server was detected in about 1 s and back to full traffic in 15 s. Users saw 0.0% errors, compared with 6.6% when nothing was protecting the system. Across all three failure types, failed requests fell from 3.3% to 0.7% with rules and 0.6% with rules and AI.
+ResiliGuard met its goal: it recovered from every failure we injected without a human, and it kept critical requests working. With rule-based protection, a crashed server was detected in about 1 s and back to full traffic in 14 s. Across all three failure types, failed requests fell from 1.2% with no protection to 0.6% with rules and 0.4% with rules and AI. The experiment also found two Gateway bugs; fixing them cut wrongly rejected requests from 9.2% to 3.3% and crash errors without protection from 6.6% to 0%.
 
-Each layer handles a different kind of failure. The Controller fixes servers that are dead. The Gateway protects everything during traffic spikes: it cut the slowest 1% of response times from 2.2 s to 1.4 s (0.9 s with the AI) and handled 53% more requests. The AI is the only part that notices servers that are alive but sick, catching a server returning 30% errors in 20 s, which the health check never caught.
+Each layer handles a different kind of failure. The Controller fixes servers that are dead. The Gateway protects everything during traffic spikes: it cut the slowest 1% of response times from 2.2 s to 0.74 s and handled 54% more requests. The AI is the only part that notices servers that are alive but sick, catching a server returning 30% errors in about 20 s, which the health check never caught.
 
-The AI version did not recover more slowly. Our 10,000-run simulation and A/A test show that its 1.2 s longer recovery time is within normal luck, and the AI takes no action during a crash. The AI's real cost is about 5 s of extra detection time from its 2-in-a-row rule, which we keep because it cuts false alarms 16-fold.
+The AI version did not recover more slowly. Our 10,000-run simulation and A/A test showed that its 1.2 s longer recovery time in the first run was within normal luck, and the re-run (14.2 s vs 14.3 s) confirmed it. The AI's real cost is about 5 s of extra detection time from its 2-in-a-row rule, which we keep because it cuts false alarms 16-fold.
 
 The experiment also showed what to improve next: per-server limits so one sick server does not cause rejections on healthy ones, a stronger traffic cut for slow servers, and 10 or more runs per mode so that differences of about 1 s can be proven rather than guessed.

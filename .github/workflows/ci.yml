@@ -23,6 +23,10 @@ jobs:
         run: python -m py_compile app/main.py chaos/chaos.py mock_gateway/mock_gateway.py controller/*.py
       - name: Unit tests
         run: python -m unittest discover -s tests/unit -v
+      - name: Gateway unit tests (rate limit, per-backend AIMD, routing)
+        run: |
+          pip install -r gateway/requirements.txt
+          cd gateway && python -m unittest test_limits test_gateway -v
 
   person3:
     name: Person 3 (monitoring, load tests, MTTR, AI, experiments) on Python ${{ matrix.python }}
