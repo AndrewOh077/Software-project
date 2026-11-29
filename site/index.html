@@ -14,7 +14,7 @@
 <header class="bar"><div class="container">
 <a class="wordmark" href="#main">ResiliGuard</a>
 <nav aria-label="Sections"><ul>
-<li><a href="#replay">Replay</a></li><li><a href="#results">Results</a></li>
+<li><a href="#replay">Replay</a></li><li><a href="#sim">Try it</a></li><li><a href="#results">Results</a></li>
 <li><a href="#how">How</a></li><li><a href="https://github.com/AndrewOh077/Software-project">Code</a></li>
 </ul></nav>
 </div></header>
@@ -24,7 +24,7 @@
 <div>
 <h1 id="h1">Servers break. This one heals itself.</h1>
 <p class="lead">A student-built platform that finds broken servers, repairs them, warns early.</p>
-<div class="actions"><a class="btn primary" href="#replay">Watch a real crash</a><a class="btn" href="https://github.com/AndrewOh077/Software-project">See the code</a></div>
+<div class="actions"><a class="btn primary" href="#replay">Watch a real crash</a><a class="btn" href="#sim">Break it yourself</a></div>
 </div>
 <div>
 <dl class="plates">
@@ -58,6 +58,43 @@
 </div>
 <noscript><p class="replay-note">The replay needs JavaScript. The numbers below are the same runs.</p></noscript>
 <p class="replay-note">A real recording of the team’s code (fault at 60 s, undone at 120 s), 4x speed. Nothing here talks to a live server.</p>
+</div></section>
+
+<section class="sim" id="sim" aria-labelledby="sim-h"><div class="container">
+<div class="replay-head">
+<h2 id="sim-h">Break it yourself</h2>
+<p>Pick a server and break it. Then switch the protection on.</p>
+</div>
+<div class="controls">
+<fieldset><legend>Protection</legend><div class="seg"><label><input type="radio" name="simmode" value="none"><span>None</span></label><label><input type="radio" name="simmode" value="rules"><span>Rules</span></label><label><input type="radio" name="simmode" value="ai" checked><span>Rules + AI</span></label></div></fieldset>
+<fieldset><legend>Server</legend><div class="seg"><label><input type="radio" name="simtarget" value="app1"><span>app1</span></label><label><input type="radio" name="simtarget" value="app2" checked><span>app2</span></label><label><input type="radio" name="simtarget" value="app3"><span>app3</span></label></div></fieldset>
+<fieldset><legend>Speed</legend><div class="seg"><label><input type="radio" name="simspeed" value="1" checked><span>1x</span></label><label><input type="radio" name="simspeed" value="4"><span>4x</span></label></div></fieldset>
+</div>
+<div class="sim-actions">
+<button class="btn primary" type="button" data-fault="crash">Crash it</button>
+<button class="btn" type="button" data-fault="errors">Fail 30% quietly</button>
+<button class="btn" type="button" data-fault="slow">Slow it down</button>
+<button class="btn" type="button" data-fault="fix">Fix it</button>
+<button class="btn" type="button" id="sim-reset">Start over</button>
+</div>
+<div class="stage">
+<div class="servers"><article class="server" id="sim-app1" aria-label="app1"><h3>app1</h3><span class="state" data-s="HEALTHY">healthy</span><dl>
+<div><dt>Share of traffic</dt><dd class="rps">33%</dd></div><div class="share" aria-hidden="true"><i></i></div>
+<div><dt>Errors</dt><dd class="err">0%</dd></div><div><dt>p95 response</dt><dd class="p95">-</dd></div></dl></article><article class="server" id="sim-app2" aria-label="app2"><h3>app2</h3><span class="state" data-s="HEALTHY">healthy</span><dl>
+<div><dt>Share of traffic</dt><dd class="rps">33%</dd></div><div class="share" aria-hidden="true"><i></i></div>
+<div><dt>Errors</dt><dd class="err">0%</dd></div><div><dt>p95 response</dt><dd class="p95">-</dd></div></dl></article><article class="server" id="sim-app3" aria-label="app3"><h3>app3</h3><span class="state" data-s="HEALTHY">healthy</span><dl>
+<div><dt>Share of traffic</dt><dd class="rps">33%</dd></div><div class="share" aria-hidden="true"><i></i></div>
+<div><dt>Errors</dt><dd class="err">0%</dd></div><div><dt>p95 response</dt><dd class="p95">-</dd></div></dl></article></div>
+<div class="side">
+<dl class="now"><dt>Requests failing, last 5 s</dt><dd id="sim-now">0.0%</dd>
+<dd class="hint"><span id="sim-total">0 requests</span>, <output id="sim-clock">0 s</output> in.</dd></dl>
+<figure class="spark"><svg viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true"><polyline id="sim-line" points="0,100"/></svg>
+<figcaption>Failing requests, last 60 s</figcaption></figure>
+<ol class="feed" id="sim-feed" aria-live="polite" aria-label="What the system did"></ol>
+</div>
+</div>
+<noscript><p class="replay-note">The simulator needs JavaScript. The replay above shows recorded runs.</p></noscript>
+<p class="replay-note">A simulation in your browser, using the team’s real settings: checks every 1 s, 3 misses means down, traffic back in 10, 25, 50, 100% steps, AI warnings halve traffic for 30 s.</p>
 </div></section>
 
 <section class="results" id="results" aria-labelledby="results-h"><div class="container">
@@ -121,8 +158,9 @@
 </div></section>
 </main>
 
-<footer><div class="container">Numbers and replays come from real runs of the code in <a href="https://github.com/AndrewOh077/Software-project">the repository</a>, built by <code>experiments/build_site.py</code> on 2026-11-24.</div></footer>
+<footer><div class="container">Numbers and replays come from real runs of the code in <a href="https://github.com/AndrewOh077/Software-project">the repository</a>, built by <code>experiments/build_site.py</code> on 2026-11-28.</div></footer>
 <script src="data.js"></script>
 <script src="replay.js"></script>
+<script src="sim.js"></script>
 </body>
 </html>
