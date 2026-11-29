@@ -12,6 +12,9 @@ Key results:
 - **Sick servers caught only by the AI.** The AI noticed a server returning 30% errors in 20 s and a slow server in 10 s, with 0 false alarms. The health check never noticed either.
 - **The AI does not slow recovery.** Rules + AI recovered in 16.2 s, but an A/A test shows a 1.2 s gap happens by chance in about one of three identical pairs of runs.
 
+![Project website: the headline result](images/site-hero.png)
+*The project website ([andrewoh077.github.io/Software-project](https://andrewoh077.github.io/Software-project/)) shows these results and replays real recorded failures.*
+
 ## 1. Problem
 
 When a server behind a website crashes, users see errors until someone notices and restarts it. That can take minutes, and the person has to be awake. Two other failures are harder to see:
@@ -96,6 +99,24 @@ Main results in one line each:
 - **Slow server:** the slowest 1% stayed at **1.1 s** in all three modes. The AI noticed in **10 s**, but halving the server's traffic was not enough to help.
 - **Normal traffic:** all three modes behaved the same (p99 of 320 ms, 0% errors), so protection costs nothing when nothing is wrong.
 
+![Crash timeline](images/1-crash-timeline.png)
+
+*Figure 1. Recorded crash run. Without protection, 20–24% of user requests failed until a person restarted app2. With rules + AI, failed requests stayed at 0% the whole time.*
+
+| Without protection, 28 s after the crash | With rules + AI, 8 s after the crash |
+| --- | --- |
+| ![Replay, no protection](images/site-replay-no-protection.png) | ![Replay, rules + AI](images/site-replay-rules-ai.png) |
+
+*The website replay of the same two runs. Left: app2 is down and 20% of requests are not served. Right: the Controller has already restarted app2, it is warming up at 10% traffic, and 0% of requests are failing.*
+
+![Errors by mode](images/2-errors-by-mode.png)
+
+*Figure 2. Requests that failed, by situation and protection level.*
+
+![Traffic spike](images/3-spike.png)
+
+*Figure 3. During the traffic spike, protection made the slowest requests faster and let the system serve more requests in total.*
+
 Full numbers:
 
 | Situation | Metric | A: No protection | B: Rules | C: Rules + AI |
@@ -143,6 +164,10 @@ About 11 of the 15 s is the deliberate 10/25/50/100% ramp, which is the same wit
 | Spread between fastest and slowest | 2.3 s |
 | Standard deviation | 0.42 s |
 
+![Recovery simulation](images/4-recovery-simulation.png)
+
+*Figure 4. 10,000 simulated crashes with identical settings. Both recorded results fall inside the normal spread.*
+
 The simulated average of 15.4 s is close to the team's real average of 15.1 s across four runs (15.0, 14.1, 16.2 and 15.0 s). The real runs vary about twice as much (standard deviation 0.86 s), because the 2-CPU test machine adds load noise that the simulation does not model. We added that extra noise for the tests below.
 
 **A/A test.** An A/A test compares a setup with itself. The true difference is zero, so any gap it shows is pure chance, and it tells us how big a gap must be before it means anything. We drew 100,000 pairs of runs of the same rules-only setup.
@@ -152,6 +177,10 @@ The simulated average of 15.4 s is close to the team's real average of 15.1 s ac
 | Second run slower than the first | 50% of pairs | 50% of pairs |
 | Gap of 1.2 s or more | 4% of pairs | 33% of pairs |
 | 95% of gaps fall within | ±1.2 s | ±2.4 s |
+
+![A/A test](images/5-aa-test.png)
+
+*Figure 5. A/A test: the gap between two runs of the same setup. Orange bars are gaps of 1.2 s or more, which happen about one time in three by chance alone.*
 
 Our 1.2 s gap between rules and rules + AI sits well inside the ±2.4 s range that chance alone produces. Each mode was run only once, so the experiment cannot tell the two apart.
 
