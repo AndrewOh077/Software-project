@@ -231,10 +231,13 @@ settings. `.github/workflows/pages.yml` publishes `site/` from main to https://a
 
 | Doc | What's in it |
 |---|---|
+| [`docs/technical-report.md`](docs/technical-report.md) | **Technical report**: problem, design, method, results, weaknesses found |
 | [`docs/controller.md`](docs/controller.md) | How the controller decides, its states and API, and how the AI warning plugs in |
 | [`docs/scenarios.md`](docs/scenarios.md) | The 8 required failure scenarios and the test for each |
 | [`docs/experiments.md`](docs/experiments.md) | The three-mode experiment: method, full results, findings, limits |
 | [`docs/person3.md`](docs/person3.md) | Monitoring, load tests, MTTR, AI and the experiment pipeline |
+| [`docs/decisions.md`](docs/decisions.md) | Why we chose each option (own gateway, AI off the request path, Grafana, ...) |
+| [`docs/team-plan.md`](docs/team-plan.md) | The 12-week plan and who did what each week |
 
 ## Team
 
