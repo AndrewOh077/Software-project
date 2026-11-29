@@ -30,6 +30,11 @@ the Gateway turned away healthy traffic (**9.2% → 3.3%** after giving each ser
 when a server died during its turn (crash errors with no protection **6.6% → 0.0%**). Details in
 [`docs/experiments.md`](docs/experiments.md#5-found-fixed-measured-gateway-2026-11-29).
 
+**Is the AI's effect real?** An A/B test with 5 real runs per arm (AI off vs on, hidden 30% fault) cut errors from
+**1.93% to 1.02%**; every AI run beat every non-AI run (permutation p = 0.008). An A/A check over 10,000 simulated
+experiments showed the test's own false-positive rate is 4.2%, close to the 5% it should be
+([`experiments/results/ab-test.md`](experiments/results/ab-test.md)).
+
 ## How it works
 
 ```mermaid
