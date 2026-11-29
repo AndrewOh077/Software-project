@@ -249,3 +249,22 @@ def test_site_words_skip_events_the_replay_does_not_show():
     assert build_site.words("controller", {"type": "ramp", "server": "app2", "weight": 25}).endswith(
         "25% of its traffic"
     )
+
+
+# ---------------------------------------------------------------- A/B test with an A/A check
+
+
+def test_permutation_test_is_exact_and_two_sided():
+    import ab_test
+
+    # the observed split is the most extreme one, in either direction: 2 of 20 splits
+    assert ab_test.permutation_p([1, 2, 3], [10, 11, 12]) == pytest.approx(2 / 20)
+    assert ab_test.permutation_p([1, 2, 3], [1, 2, 3]) == 1.0
+
+
+def test_aa_simulation_keeps_the_false_positive_rate_near_alpha():
+    import ab_test
+
+    arm = [0.017, 0.015, 0.02, 0.016, 0.018]
+    assert 0.03 < ab_test.simulated_rejection_rate(arm, arm, 5, sims=4000) < 0.08  # A/A: ~5%
+    assert ab_test.simulated_rejection_rate(arm, [x - 0.01 for x in arm], 5, sims=4000) > 0.9  # big effect

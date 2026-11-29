@@ -192,6 +192,8 @@ Our 1.2 s gap between rules and rules + AI sits well inside the ±2.4 s range th
 
 That 2-in-a-row rule is where the AI's repeated checking really does cost time, but in detection, not crash recovery. Each check covers 5 s, so waiting for a second bad check adds about 5 s before the AI warns. This is part of why the AI took 20–21 s to notice the server returning 30% errors and 10–16 s to notice the slow server. We accept the delay because it removes most false alarms.
 
+**A/B test with repeated real runs.** To check the AI's benefit directly, we repeated the hidden 30% error fault 5 times without the AI and 5 times with it, alternating, on the real services. Errors fell from 1.93% ± 0.18% to 1.02% ± 0.12% (−47%); every run with the AI beat every run without it (exact permutation test p = 0.008, Welch p < 0.001). An A/A simulation of 10,000 experiments drawn from the same real spread showed Welch's test says "different" 4.2% of the time when nothing differs, close to the 5% it promises. Details: `experiments/ab_test.py`, `experiments/results/ab-test.md`.
+
 The real normal data contains only 262 checks. With 0 false alarms in 262 checks, we can only say the true false alarm rate is below about 1.1% per check (95% confidence, rule of three).
 
 ## 6. Limitations and next steps

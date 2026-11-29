@@ -68,14 +68,36 @@ Because failover now works in every mode, Mode A also improved: the headline mov
 **1.2% → 0.4%** (now). The gap between modes is smaller, but every number is lower. Tests: `gateway/test_limits.py`
 and `gateway/test_gateway.py` (now run in CI) cover both fixes.
 
-## 6. For teammates
+## 6. Does the AI really cut errors? A/B test with an A/A check (2026-11-29)
+
+The table above runs each situation once, so "rules 1.7% vs rules + AI 1.1%" could be luck. We repeated the hidden
+fault (app3 fails 30% while still reporting healthy) **5 times with the AI off (B) and 5 times with it on (C)** on the
+real services, alternating B and C, with a fresh gateway for every run (`experiments/ab_test.py`, full table:
+[`results/ab-test.md`](../experiments/results/ab-test.md)).
+
+| | B: rules | C: rules + AI | Difference |
+|---|---|---|---|
+| Errors users saw (mean ± sd of 5 runs) | 1.93% ± 0.18% | **1.02% ± 0.12%** | **−0.91 points (−47%)**, 95% interval −1.08 to −0.73 |
+| Critical requests that worked | 96.7% | **98.6%** | +1.95 points |
+
+- **A/B:** every C run had fewer errors than every B run. Exact permutation test p = 0.008 (the smallest possible with
+  5 + 5 runs); Welch's t-test p < 0.001. **The AI's error reduction is confirmed.**
+- **A/A check:** over 10,000 simulated A/A experiments (5 vs 5 runs of the same setup, drawn from the real spread),
+  Welch's t-test said "different" 4.2% of the time (4.8% with Mode C's spread), close to the 5% it promises, so the
+  A/B result is not an artefact of the test. 5 runs per arm detect an effect this size 100% of the time.
+- **AI false alarms:** trained on Mode B's normal run, it raised 0 false alarms in 202 checks of normal runs it never
+  saw (true rate below 1.5%, 95%).
+- In these runs nothing was rejected on purpose (0%), because every run started with a fresh gateway; in the
+  three-mode table the errors scenario follows the spike and crash runs, whose AIMD state carries over.
+
+## 7. For teammates
 
 - **Person 2 (Gateway):** both findings above are fixed. Still open: the weighted pool sends long runs to one server
   instead of interleaving them (smooth weighted round robin would spread them).
 - **Person 1 (Controller):** 50% on warning isn't enough for "slow servers" (p99 unchanged). Consider cutting further
   based on the warning `score`. The AI now resends warnings every 30 seconds (matching `warn_duration_s`).
 
-## 7. Limitations
+## 8. Limitations
 
 - The test machine has 2 CPUs, so compare response-time numbers **only within this table** (a single request itself takes 65 ms).
 - Each situation was run only once per version. Differences of 1% or about 1 s may be chance (the same B crash run gave 14.1, 15.0, 15.1 and 14.3 s over four runs).

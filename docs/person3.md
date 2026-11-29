@@ -21,6 +21,7 @@ When it finishes you get:
 | `experiments/results/report.html` | **Results page** (open in a browser): 3-mode comparison + AI results |
 | `experiments/results/three-mode.md` | The same comparison as a table |
 | `experiments/results/postmortems/*.md` | Postmortem report written automatically for each incident (Week 10) |
+| `experiments/results/ab-test.md` | **A/B test with an A/A check**: AI off vs on, 5 real runs each (`python experiments/ab_test.py run`, then `analyze`) |
 | `experiments/results/raw/` | Raw numbers (not uploaded to GitHub) |
 | `site/` | **Project website**: replay of real failures, a simulator to break servers yourself (`site/sim.js`), results. Open `site/index.html` in a browser. |
 
