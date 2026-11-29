@@ -22,7 +22,7 @@ When it finishes you get:
 | `experiments/results/three-mode.md` | The same comparison as a table |
 | `experiments/results/postmortems/*.md` | Postmortem report written automatically for each incident (Week 10) |
 | `experiments/results/raw/` | Raw numbers (not uploaded to GitHub) |
-| `site/` | **Project website**: replay of real failures, a simulator to break servers yourself (`site/sim.js`), results. Open `site/index.html` in a browser. Live: https://samuel0720-source.github.io/resiliguard/ |
+| `site/` | **Project website**: replay of real failures, a simulator to break servers yourself (`site/sim.js`), results. Open `site/index.html` in a browser. |
 
 To rebuild only the website: `python experiments/build_site.py` (needs the experiment results in `raw/`).
 When pushed to main, GitHub Actions (`.github/workflows/pages.yml`) automatically publishes it to

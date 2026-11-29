@@ -6,8 +6,9 @@ Built by three first-year students at the University of Waterloo.
 
 [![CI](https://github.com/AndrewOh077/Software-project/actions/workflows/ci.yml/badge.svg)](https://github.com/AndrewOh077/Software-project/actions/workflows/ci.yml)
 
-**🌐 Live demo:** https://samuel0720-source.github.io/resiliguard/ ·
-replay real recorded failures, or break the servers yourself in a simulator.
+**🌐 Live demo:** https://andrewoh077.github.io/Software-project/ ·
+replay real recorded failures, or break the servers yourself in a simulator
+(or open `site/index.html` locally).
 
 ## Results
 
@@ -222,8 +223,8 @@ Full guide: [`docs/person3.md`](docs/person3.md).
 
 `site/` is built by `python experiments/build_site.py` from the recorded runs (`run_all.py` calls it).
 The replay plays back the real runs; the simulator in `site/sim.js` is a small model that uses the controller's real
-settings. `.github/workflows/pages.yml` publishes `site/` from main once a repo admin sets
-Settings → Pages → Source to "GitHub Actions" (it will then also be at https://andrewoh077.github.io/Software-project/).
+settings. `.github/workflows/pages.yml` publishes `site/` from main to https://andrewoh077.github.io/Software-project/
+(one-time setup by a repo admin: Settings → Pages → Source: "GitHub Actions").
 </details>
 
 ## Docs
