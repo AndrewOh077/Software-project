@@ -77,3 +77,9 @@ Format:
 **Chose:** Replace the fakes with the team's real app, gateway and controller; take the ground truth for MTTR and AI scores from `data/chaos.jsonl` (written by Person 1's chaos tool) and the controller's `events.jsonl`.
 **Instead of:** Keeping the fake stack, or labelling faults by hand.
 **Why:** Numbers only count if they come from the real system and from a log the thing being scored did not write. On the real services the AI caught the hidden 30%-error fault in 20 s and the slow server in 10 s, with 0 false alarms.
+
+## D-013 — One concurrency limit per server, and real failover  (2026-11-29, Person 3 with Person 2's agreement)
+**Chose:** Each backend keeps its own AIMD limit; a failure halves only that backend's limit, and a full backend passes the request to the next. Failover retries every other enabled backend once.
+**Instead of:** One shared limit halved on any failure, and retrying whatever the weighted pool returns next.
+**Why:** The experiment showed the shared limit made one sick server cost healthy traffic (9.2% turned away), and the pool's long runs meant a retry hit the dead server again. After the change: 3.3% turned away, and 0.0% errors on a crash even with no controller.
+

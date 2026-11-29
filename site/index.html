@@ -28,8 +28,8 @@
 </div>
 <div>
 <dl class="plates">
-<div class="plate"><dt>Requests failed during faults, no protection</dt><dd>3.3%</dd></div>
-<div class="plate ink"><dt>Same faults, rules + AI</dt><dd>0.6%</dd></div>
+<div class="plate"><dt>Requests failed during faults, no protection</dt><dd>1.2%</dd></div>
+<div class="plate ink"><dt>Same faults, rules + AI</dt><dd>0.4%</dd></div>
 </dl>
 </div>
 </div></section>
@@ -101,10 +101,10 @@
 <h2 id="results-h">Same faults, three levels of protection</h2>
 <div class="scroll"><table>
 <thead><tr><th scope="col">During faults</th><th scope="col">No protection</th><th scope="col">Rules</th><th scope="col">Rules + AI</th></tr></thead>
-<tbody><tr><th scope="row">Requests that failed</th><td>3.3%</td><td>0.7%</td><td class="best">0.6%</td></tr>
-<tr><th scope="row">Critical requests that worked</th><td>96.3%</td><td>98.7%</td><td class="best">99.2%</td></tr>
-<tr><th scope="row">Back to full service after a crash</th><td>never</td><td class="best">15 s</td><td>16 s</td></tr>
-<tr><th scope="row">A server failing quietly is noticed after</th><td>never</td><td>never</td><td class="best">20 s</td></tr></tbody>
+<tbody><tr><th scope="row">Requests that failed</th><td>1.2%</td><td>0.6%</td><td class="best">0.4%</td></tr>
+<tr><th scope="row">Critical requests that worked</th><td>98.4%</td><td>99.0%</td><td class="best">99.3%</td></tr>
+<tr><th scope="row">Back to full service after a crash</th><td>never</td><td>14 s</td><td class="best">14 s</td></tr>
+<tr><th scope="row">A server failing quietly is noticed after</th><td>never</td><td>never</td><td class="best">21 s</td></tr></tbody>
 </table></div>
 <p class="more"><a class="btn" href="report.html">All charts</a></p>
 </div></section>
@@ -158,7 +158,7 @@
 </div></section>
 </main>
 
-<footer><div class="container">Numbers and replays come from real runs of the code in <a href="https://github.com/AndrewOh077/Software-project">the repository</a>, built by <code>experiments/build_site.py</code> on 2026-11-28.</div></footer>
+<footer><div class="container">Numbers and replays come from real runs of the code in <a href="https://github.com/AndrewOh077/Software-project">the repository</a>, built by <code>experiments/build_site.py</code> on 2026-11-29.</div></footer>
 <script src="data.js"></script>
 <script src="replay.js"></script>
 <script src="sim.js"></script>

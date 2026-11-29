@@ -17,13 +17,18 @@ The same traffic and the same faults, run against the real code with three level
 
 | During faults | No protection | Rules (controller + gateway) | Rules + AI |
 |---|---|---|---|
-| Requests that failed | 3.3% | 0.7% | **0.6%** |
-| A crashed server back to full service | never | 15.0 s | 16.2 s |
-| A server failing quietly is noticed after | never | never | **20 s** |
-| Critical requests (e.g. payments) that worked | 96.3% | 98.7% | **99.2%** |
+| Requests that failed | 1.2% | 0.6% | **0.4%** |
+| A crashed server back to full service | never | 14.3 s | 14.2 s |
+| A server failing quietly is noticed after | never | never | **21 s** |
+| Critical requests (e.g. payments) that worked | 98.4% | 99.0% | **99.3%** |
 
 Measured on a 2-CPU test machine, 3-minute scenarios, Nov 2026. On a Windows laptop the controller
 alone detects a crash in about 3 s and recovers it in about 13.5 s.
+
+**Found → fixed → measured.** The first run exposed two Gateway problems. A sick server shrank one shared limit and
+the Gateway turned away healthy traffic (**9.2% → 3.3%** after giving each server its own limit), and failover gave up
+when a server died during its turn (crash errors with no protection **6.6% → 0.0%**). Details in
+[`docs/experiments.md`](docs/experiments.md#5-found-fixed-measured-gateway-2026-11-29).
 
 ## How it works
 
@@ -169,9 +174,9 @@ gateway follows its `disable / enable / weight / mode` commands.
 | Feature | What it does |
 |---|---|
 | Weighted round robin | Sends `/work` to enabled servers in proportion to their weight |
-| Failover | If a server can't be reached or times out, tries each other server once; all failed: `503` |
+| Failover | If a server can't be reached or times out, tries every other enabled server once; all failed: `503` |
 | Rate limiting | Token bucket with priorities; over the limit: `429` + `Retry-After: 1` |
-| AIMD concurrency limit | Cap = `CONCURRENCY_PER_BACKEND` × (enabled weight ÷ 100); grows slowly, halves on failure |
+| AIMD concurrency limit | One limit per server: `CONCURRENCY_PER_BACKEND` × (weight ÷ 100); grows slowly, halves when *that* server fails; a full server passes the request to the next; `429` only when all are full |
 | Emergency mode | Only `critical` requests are accepted; the rest get `503` |
 
 Priorities (`/work?priority=`): `critical` skips every limit and passes in emergency mode; `normal` (default) needs a
@@ -198,7 +203,7 @@ token; `low` is refused first once tokens drop below half the bucket.
 | `REQUEST_TIMEOUT` | 3 | Seconds to wait for a server |
 | `RATE_LIMIT_RPS` / `RATE_LIMIT_BURST` | 50 / 100 | Requests per second / bucket size |
 | `LOW_PRIORITY_RESERVE` | 0.5 | `low` is refused below this share of the bucket |
-| `CONCURRENCY_PER_BACKEND` | 30 | Concurrent requests per server |
+| `CONCURRENCY_PER_BACKEND` | 30 | Concurrent requests per server (each server has its own limit) |
 | `AIMD_INCREASE_PER_S` / `AIMD_DECREASE_FACTOR` | 5 / 0.5 | Limit growth per second / multiplier on failure |
 </details>
 
